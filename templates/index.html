@@ -1,19 +1,22 @@
 {% extends "base.html" %}
 
 {% block title %}
-  {% if feed_id %}{{ feeds|selectattr('id','equalto',feed_id)|map(attribute='title')|first }} — Quietfeed
-  {% elif view == 'unread' %}Unread — Quietfeed
-  {% elif view == 'starred' %}Starred — Quietfeed
-  {% else %}Library — Quietfeed{% endif %}
+{% if feed_id %}{{ feeds|selectattr('id','equalto',feed_id)|map(attribute='title')|first }} — Quietfeed
+{% elif view == 'unread' %}Unread — Quietfeed
+{% elif view == 'starred' %}Saved — Quietfeed
+{% else %}Library — Quietfeed{% endif %}
 {% endblock %}
 
 {% block content %}
 <div class="layout">
   <aside class="sidebar" aria-label="Filters and feeds">
     <nav class="filter-nav" aria-label="Article filters">
-      <a href="{{ url_for('index', view='all') }}" {% if view=='all' and not feed_id %}aria-current="page"{% endif %}>All articles</a>
-      <a href="{{ url_for('index', view='unread') }}" {% if view=='unread' and not feed_id %}aria-current="page"{% endif %}>Unread</a>
-      <a href="{{ url_for('index', view='starred') }}" {% if view=='starred' and not feed_id %}aria-current="page"{% endif %}>Starred</a>
+      <a href="{{ url_for('index', view='all') }}" {% if view=='all' and not feed_id %}aria-current="page" {% endif
+        %}>All articles</a>
+      <a href="{{ url_for('index', view='unread') }}" {% if view=='unread' and not feed_id %}aria-current="page" {%
+        endif %}>Unread</a>
+      <a href="{{ url_for('index', view='starred') }}" {% if view=='starred' and not feed_id %}aria-current="page" {%
+        endif %}>⭐ Saved</a>
     </nav>
 
     <div class="sidebar-section">
@@ -22,7 +25,7 @@
       <ul class="feed-list">
         {% for feed in feeds %}
         <li>
-          <a href="{{ url_for('index', feed=feed.id) }}" {% if feed_id == feed.id %}aria-current="page"{% endif %}>
+          <a href="{{ url_for('index', feed=feed.id) }}" {% if feed_id==feed.id %}aria-current="page" {% endif %}>
             <span class="feed-name">{{ feed.title }}</span>
             {% if feed.unread_count %}<span class="badge">{{ feed.unread_count }}</span>{% endif %}
           </a>
@@ -41,12 +44,21 @@
       <h1>
         {% if feed_id %}{{ feeds|selectattr('id','equalto',feed_id)|map(attribute='title')|first }}
         {% elif view == 'unread' %}Unread
-        {% elif view == 'starred' %}Starred
+        {% elif view == 'starred' %}⭐ Saved
         {% else %}All articles{% endif %}
       </h1>
       <form method="POST" action="{{ url_for('refresh_all') }}">
         <button type="submit" class="button">Refresh all</button>
       </form>
+
+      <form method="POST" action="{{ url_for('mark_all_as_read') }}">
+        <input type="hidden" name="view" value="{{ view }}">
+        {% if feed_id %}
+        <input type="hidden" name="feed_id" value="{{ feed_id }}">
+        {% endif %}
+        <button type="submit" class="button">Mark all as read</button>
+      </form>
+
     </div>
 
     {% if articles %}
@@ -68,15 +80,13 @@
         <p class="article-summary">{{ article.summary }}</p>
 
         <div class="article-actions">
-          <button type="button"
-                  class="icon-button star-toggle {{ 'is-active' if article.starred }}"
-                  aria-pressed="{{ 'true' if article.starred else 'false' }}">
+          <button type="button" class="icon-button star-toggle {{ 'is-active' if article.starred }}"
+            aria-pressed="{{ 'true' if article.starred else 'false' }}">
             <span class="star-icon" aria-hidden="true">★</span>
-            <span class="visually-hidden">{{ 'Unstar' if article.starred else 'Star' }} this article</span>
+            <span class="visually-hidden">{{ 'Unsave' if article.starred else 'Save' }} this article</span>
           </button>
-          <button type="button"
-                  class="text-button read-toggle"
-                  aria-pressed="{{ 'true' if article.read else 'false' }}">
+          <button type="button" class="text-button read-toggle"
+            aria-pressed="{{ 'true' if article.read else 'false' }}">
             {{ 'Mark unread' if article.read else 'Mark read' }}
           </button>
           <a href="{{ article.link }}" target="_blank" rel="noopener noreferrer" class="external-link">
@@ -92,30 +102,29 @@
     {% if total_pages > 1 %}
     <nav class="pagination" aria-label="Pagination">
       {% if page > 1 %}
-        <a href="{{ url_for('index', view=view, feed=feed_id, page=page-1) }}">← Newer</a>
+      <a href="{{ url_for('index', view=view, feed=feed_id, page=page-1) }}">← Newer</a>
       {% else %}
-        <span class="pagination-disabled">← Newer</span>
+      <span class="pagination-disabled">← Newer</span>
       {% endif %}
       <span class="pagination-status">Page {{ page }} of {{ total_pages }}</span>
-      {% if page < total_pages %}
-        <a href="{{ url_for('index', view=view, feed=feed_id, page=page+1) }}">Older →</a>
-      {% else %}
+      {% if page < total_pages %} <a href="{{ url_for('index', view=view, feed=feed_id, page=page+1) }}">Older →</a>
+        {% else %}
         <span class="pagination-disabled">Older →</span>
-      {% endif %}
+        {% endif %}
     </nav>
     {% endif %}
 
     {% else %}
     <div class="empty-state">
       {% if not feeds %}
-        <p>Your library is empty.</p>
-        <p><a href="{{ url_for('feeds_page') }}">Add your first feed</a> to get started.</p>
+      <p>Your library is empty.</p>
+      <p><a href="{{ url_for('feeds_page') }}">Add your first feed</a> to get started.</p>
       {% elif view == 'unread' %}
-        <p>No unread articles. Nicely caught up.</p>
+      <p>No unread articles. Nicely caught up.</p>
       {% elif view == 'starred' %}
-        <p>You haven't starred anything yet.</p>
+      <p>You haven't saved anything yet. Hit the ★ on any article to save it here.</p>
       {% else %}
-        <p>No articles yet — try refreshing your feeds.</p>
+      <p>No articles yet — try refreshing your feeds.</p>
       {% endif %}
     </div>
     {% endif %}

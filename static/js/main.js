@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
             starBtn.setAttribute('aria-pressed', String(data.starred));
             var label = starBtn.querySelector('.visually-hidden');
             if (label) {
-              label.textContent = (data.starred ? 'Unstar' : 'Star') + ' this article';
+              label.textContent = (data.starred ? 'Unsave' : 'Save') + ' this article';
             }
           });
       });

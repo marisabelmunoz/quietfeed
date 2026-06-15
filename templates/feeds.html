@@ -46,7 +46,7 @@
           <button type="submit" class="button">Refresh</button>
         </form>
         <form method="POST" action="{{ url_for('delete_feed', feed_id=feed.id) }}"
-              onsubmit="return confirm('Remove this feed and all its saved articles?');">
+              onsubmit="return confirm('Remove this feed?\n\nStarred (saved) articles from this feed will be kept in your Saved view. All other articles will be deleted.');">
           <button type="submit" class="button button-danger">Remove</button>
         </form>
       </div>

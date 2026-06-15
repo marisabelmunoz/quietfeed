@@ -189,7 +189,7 @@ def init_db():
             read INTEGER NOT NULL DEFAULT 0,
             starred INTEGER NOT NULL DEFAULT 0,
             fetched_at TEXT,
-            FOREIGN KEY (feed_id) REFERENCES feeds (id) ON DELETE CASCADE
+            FOREIGN KEY (feed_id) REFERENCES feeds (id)
         );
 
         CREATE INDEX IF NOT EXISTS idx_articles_feed ON articles (feed_id);
@@ -336,7 +336,9 @@ def index():
             """SELECT feeds.*,
                       (SELECT COUNT(*) FROM articles
                        WHERE articles.feed_id = feeds.id AND articles.read = 0) AS unread_count
-               FROM feeds ORDER BY title COLLATE NOCASE"""
+               FROM feeds
+               WHERE feeds.url != ''
+               ORDER BY title COLLATE NOCASE"""
         ).fetchall()
         logger.info(f"Rendering index with {len(articles)} articles, {len(feeds)} feeds")
         return render_template("index.html", articles=articles, feeds=feeds,
@@ -357,7 +359,9 @@ def feeds_page():
                       (SELECT COUNT(*) FROM articles WHERE articles.feed_id = feeds.id) AS article_count,
                       (SELECT COUNT(*) FROM articles
                        WHERE articles.feed_id = feeds.id AND articles.read = 0) AS unread_count
-               FROM feeds ORDER BY title COLLATE NOCASE"""
+               FROM feeds
+               WHERE feeds.url != ''
+               ORDER BY title COLLATE NOCASE"""
         ).fetchall()
         logger.info(f"Rendering feeds page with {len(feeds)} feeds")
         return render_template("feeds.html", feeds=feeds, settings=settings, suggestions=SUGGESTED_FEEDS)
@@ -403,6 +407,11 @@ def add_feed():
         flash("That feed is already in your library.", "error")
     return redirect(url_for("feeds_page"))
 
+
+
+
+
+
 @app.route("/feeds/<int:feed_id>/refresh", methods=["POST"], endpoint="refresh_feed")
 def refresh_feed(feed_id):
     logger.info(f"Refresh feed request for ID {feed_id}")
@@ -424,6 +433,29 @@ def refresh_feed(feed_id):
         logger.error(f'Error refreshing feed "{feed["title"]}": {e}')
         flash(f'Could not refresh "{feed["title"]}" right now.', "error")
     return redirect(request.referrer or url_for("feeds_page"))
+
+@app.route("/feeds/mark_all_as_read", methods=["POST"])
+def mark_all_as_read():
+    logger.info("Mark all as read request received")
+    db = get_db()
+    
+    feed_id = request.form.get("feed_id", type=int)
+    view = request.form.get("view", "all")
+    
+    if feed_id:
+        db.execute("UPDATE articles SET read = 1 WHERE feed_id = ?", (feed_id,))
+        logger.info(f"All articles for feed_id {feed_id} marked as read")
+    elif view == "starred":
+        db.execute("UPDATE articles SET read = 1 WHERE starred = 1")
+        logger.info("All starred articles marked as read")
+    else:
+        db.execute("UPDATE articles SET read = 1")
+        logger.info("All database articles marked as read")
+        
+    db.commit()
+    flash("Articles marked as read.", "success")
+    
+    return redirect(request.referrer or url_for("index"))
 
 @app.route("/feeds/refresh-all", methods=["POST"], endpoint="refresh_all")
 def refresh_all():
@@ -469,12 +501,37 @@ def delete_feed(feed_id):
     logger.info(f"Delete feed request for ID {feed_id}")
     db = get_db()
     feed = db.execute("SELECT * FROM feeds WHERE id = ?", (feed_id,)).fetchone()
-    db.execute("DELETE FROM articles WHERE feed_id = ?", (feed_id,))
-    db.execute("DELETE FROM feeds WHERE id = ?", (feed_id,))
-    db.commit()
-    if feed:
+    if not feed:
+        flash("Feed not found.", "error")
+        return redirect(url_for("feeds_page"))
+
+    # Count starred articles we're keeping
+    starred_count = db.execute(
+        "SELECT COUNT(*) FROM articles WHERE feed_id = ? AND starred = 1", (feed_id,)
+    ).fetchone()[0]
+
+    # Delete only non-starred articles from this feed
+    db.execute("DELETE FROM articles WHERE feed_id = ? AND starred = 0", (feed_id,))
+
+    if starred_count > 0:
+        # Detach starred articles from the feed so they survive; mark their feed as deleted
+        # by prefixing the feed title so the sidebar stays clean
+        db.execute(
+            "UPDATE feeds SET title = ?, url = '' WHERE id = ?",
+            (f"[Removed] {feed['title']}", feed_id),
+        )
+        db.commit()
+        logger.info(f'Removed feed "{feed["title"]}", kept {starred_count} starred article(s)')
+        flash(
+            f'Removed "{feed["title"]}" — kept {starred_count} starred article(s) in your Starred view.',
+            "success",
+        )
+    else:
+        db.execute("DELETE FROM feeds WHERE id = ?", (feed_id,))
+        db.commit()
         logger.info(f'Removed feed "{feed["title"]}"')
         flash(f'Removed "{feed["title"]}" from your library.', "success")
+
     return redirect(url_for("feeds_page"))
 
 @app.route("/article/<int:article_id>/toggle_read", methods=["POST"], endpoint="toggle_read")
