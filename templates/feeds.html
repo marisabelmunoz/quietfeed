@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Feeds — Quietfeed{% endblock %}
+
+{% block content %}
+<div class="page-narrow">
+  <h1>Feeds</h1>
+  <p class="lede">Add an RSS or Atom feed by pasting its URL below.</p>
+
+  <form method="POST" action="{{ url_for('add_feed') }}" class="feed-form">
+    <label for="url">Feed URL</label>
+    <div class="input-row">
+      <input type="text" id="url" name="url" placeholder="https://example.com/feed.xml" required autocomplete="off">
+      <button type="submit" class="button button-primary">Add feed</button>
+    </div>
+  </form>
+
+  {% if not feeds %}
+  <div class="suggestions">
+    <h2>Need ideas?</h2>
+    <p class="muted">Try one of these, or add your own above.</p>
+    <ul class="suggestion-list">
+      {% for name, feed_url in suggestions %}
+      <li>
+        <button type="button" class="suggestion-button" data-url="{{ feed_url }}">
+          {{ name }}
+        </button>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if feeds %}
+  <h2 class="section-heading">Your feeds</h2>
+  <ul class="feed-manage-list">
+    {% for feed in feeds %}
+    <li class="feed-row">
+      <div class="feed-info">
+        <strong>{{ feed.title }}</strong>
+        <span class="muted">{{ feed.article_count }} article{{ 's' if feed.article_count != 1 }} · {{ feed.unread_count }} unread</span>
+        <a href="{{ feed.url }}" class="muted small feed-url" target="_blank" rel="noopener noreferrer">{{ feed.url }}</a>
+      </div>
+      <div class="feed-row-actions">
+        <form method="POST" action="{{ url_for('refresh_feed', feed_id=feed.id) }}">
+          <button type="submit" class="button">Refresh</button>
+        </form>
+        <form method="POST" action="{{ url_for('delete_feed', feed_id=feed.id) }}"
+              onsubmit="return confirm('Remove this feed and all its saved articles?');">
+          <button type="submit" class="button button-danger">Remove</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.suggestion-button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById('url');
+      input.value = btn.dataset.url;
+      input.focus();
+    });
+  });
+</script>
+{% endblock %}

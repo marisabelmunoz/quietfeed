@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"
+      data-theme="{{ settings.theme }}"
+      data-font="{{ settings.font_family }}"
+      data-underline="{{ 'true' if settings.underline_links else 'false' }}"
+      data-motion="{{ 'reduce' if settings.reduce_motion else 'normal' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Quietfeed{% endblock %}</title>
+  <style>
+    :root {
+      --font-size: {{ settings.font_size }}px;
+      --line-height: {{ settings.line_height }};
+      --letter-spacing: {{ settings.letter_spacing }}em;
+      --max-width: {{ settings.max_width }}px;
+    }
+  </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <svg class="brand-dot" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="10"></circle>
+      </svg>
+      <span>Quietfeed</span>
+    </a>
+    <nav class="topnav" aria-label="Main navigation">
+      <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Library</a>
+      <a href="{{ url_for('feeds_page') }}" {% if request.endpoint == 'feeds_page' %}aria-current="page"{% endif %}>Feeds</a>
+      <a href="{{ url_for('settings_page') }}" {% if request.endpoint == 'settings_page' %}aria-current="page"{% endif %}>Settings</a>
+    </nav>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-container">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}" role="status">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="page" id="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
